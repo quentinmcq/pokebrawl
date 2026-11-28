@@ -10,6 +10,7 @@ describe('arrivals', () => {
     expect(arrival({ hash: '#pokedex=1.AAA' })).toBe('arrival-pokedate')
     expect(arrival({ referrer: 'https://pokedate.fr/pokemon/25-pikachu' })).toBe('arrival-pokedate')
     expect(arrival({ search: '?defi=ids:25&de=Sacha&seed=1' })).toBe('arrival-friend')
+    expect(arrival({ search: '?score=640&jour=2026-11-28' })).toBe('arrival-score')
     expect(arrival({ referrer: 'https://pokebrawl.example/combats/gen-1-contre-gen-3/' })).toBe('arrival-matchup-page')
     expect(arrival({ referrer: 'https://pokebrawl.example/en/battles/gen-1-vs-gen-3/' })).toBe('arrival-matchup-page')
     expect(arrival({ referrer: 'https://www.google.fr/' })).toBe('arrival-search')

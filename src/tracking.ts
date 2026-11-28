@@ -12,6 +12,7 @@ export const TRACKED_EVENTS = [
   'visit-returning',
   'arrival-pokedate',
   'arrival-friend',
+  'arrival-score',
   'arrival-matchup-page',
   'arrival-search',
   'arrival-other-site',
@@ -74,6 +75,7 @@ export function arrivalOf({
   const query = new URLSearchParams(search)
   if (query.has('equipe') || hash.includes(`${COLLECTION_HASH_KEY}=`)) return 'arrival-pokedate'
   if (query.has('defi')) return 'arrival-friend'
+  if (query.has('score')) return 'arrival-score'
   if (!referrer) return 'arrival-direct'
   let from: URL
   try {

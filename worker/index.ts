@@ -1,5 +1,6 @@
 import { dailyChallenge, dayOf, isDay } from '../src/daily'
 import { readFriendChallenge } from '../src/friend'
+import { readSharedScore } from '../src/sharedScore'
 import {
   isPlayerId,
   RANKING_SIZE,
@@ -180,7 +181,8 @@ async function handleApi(request: Request, env: Env, url: URL) {
 /**
  * Messaging apps and search engines read the page without running the app, so the Worker writes into it what they
  * need: its language and texts (the HTML is French, `/en/` gets the English ones), the address of each translation,
- * an absolute image address, and for a friend's challenge, who sends it and the team to beat. Cheap enough for a free
+ * an absolute image address, for a friend's challenge, who sends it and the team to beat, and for a shared daily
+ * score, the points to beat. Cheap enough for a free
  * Worker.
  */
 function homePage(response: Response, url: URL, locale: Locale) {
@@ -214,9 +216,14 @@ function homePage(response: Response, url: URL, locale: Locale) {
       })
   }
   const challenge = readFriendChallenge(url.search, text.aFriend)
-  if (!challenge) return rewriter.transform(response)
-  const title = text.challengePreviewTitle(challenge.name)
-  const description = text.challengePreviewDescription(challenge.size, challenge.points)
+  const score = challenge ? null : readSharedScore(url.search)
+  if (!challenge && !score) return rewriter.transform(response)
+  const title = challenge
+    ? text.challengePreviewTitle(challenge.name)
+    : text.scorePreviewTitle(score!.points, score!.day)
+  const description = challenge
+    ? text.challengePreviewDescription(challenge.size, challenge.points)
+    : text.scorePreviewDescription
   return rewriter
     .on('title', { element: (element) => element.setInnerContent(title) })
     .on('meta[property="og:title"]', { element: (element) => element.setAttribute('content', title) })

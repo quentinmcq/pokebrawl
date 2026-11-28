@@ -13,8 +13,9 @@ import type { Scene } from './render/scene'
 import { isAlive, summarizeBattle } from './simulation/battle'
 import { terrainForSeed } from './render/terrain'
 import { readCollectionHash } from './collection'
-import { dailyDayOf } from './daily'
+import { dailyDayOf, dayOf } from './daily'
 import { readFriendChallenge } from './friend'
+import { readSharedScore } from './sharedScore'
 import { createAchievements } from './ui/achievementsView'
 import { createComposer, isChallenge } from './ui/composer'
 import { createEndActions } from './ui/endActions'
@@ -399,6 +400,7 @@ async function start() {
   trackVisit()
   const friendChallenge = readFriendChallenge(location.search, TEXT.aFriend)
   const welcomedTeam = new URLSearchParams(location.search).get('equipe')
+  const sharedScore = readSharedScore(location.search)
   function importCollectionFromHash() {
     const collection = readCollectionHash(location.hash)
     if (!collection) return false
@@ -424,7 +426,11 @@ async function start() {
       leaveBattle()
       composer.openFriendChallenge(friendChallenge)
     } else if (describesBattle(location.search) && isPlayable(linkedBattle)) startBattle(linkedBattle)
-    else openComposer()
+    else {
+      openComposer()
+      // A friend's score from an earlier day is no longer one to beat.
+      if (sharedScore?.day === dayOf(new Date())) showToast(TEXT.scoreWelcome(sharedScore.points))
+    }
   }
   openFromAddress()
   // Fetched once the home screen is up, so that the first battle usually starts at once.

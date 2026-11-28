@@ -15,6 +15,7 @@ import type { Ranked } from '../messages'
 import { friendChallengeSearch, type FriendChallenge } from '../friend'
 import { checkNickname } from '../nickname'
 import { pokedex } from '../pokedex'
+import { sharedScoreSearch } from '../sharedScore'
 import { randomSeed, type BattleParams } from '../render/params'
 import { terrainForSeed } from '../render/terrain'
 import { costOf, MAX_COPIES, MAX_TEAM_SIZE, TEAM_BUDGET, teamCost } from '../simulation/cost'
@@ -553,7 +554,7 @@ export function createComposer(section: HTMLElement, { spriteOf, onFight, onSpec
         message: TEXT.dailyWon(points, best < points ? best : null, streak),
         share: {
           text: (ranked) => TEXT.dailyShare(day, points, survivorGrid(survivors), streak, ranked).join('\n'),
-          url: siteUrl(),
+          url: siteUrl(sharedScoreSearch({ day, points })),
         },
         publishable: { day, team: params.teams[0] },
       }

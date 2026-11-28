@@ -27,6 +27,12 @@ test.describe('Défi entre amis', () => {
     expect(html).toContain('Bats son équipe de 3 Pokémon')
   })
 
+  test('l’aperçu d’un score partagé montre les points à battre', async ({ request }) => {
+    const html = await (await request.get('/?score=640&jour=2026-11-28')).text()
+    expect(html).toMatch(/<title[^>]*>Défi du .*gagné avec 640 points<\/title>/)
+    expect(html).toContain('encore moins de points')
+  })
+
   test('un pseudo refusé est remplacé', async ({ request }) => {
     const html = await (await request.get('/?defi=ids:25&de=fdp&seed=1')).text()
     expect(html).toMatch(/<title[^>]*>Un ami te défie sur PokéBrawl<\/title>/)

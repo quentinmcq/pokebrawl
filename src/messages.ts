@@ -370,6 +370,9 @@ const french = {
     server: 'Erreur du serveur.',
   } satisfies Record<ServerError, string>,
   challengePreviewTitle: (name: string) => `${name} te défie sur PokéBrawl`,
+  scorePreviewTitle: (points: number, day: string) => `Défi du ${dayIn('fr')(day)} : gagné avec ${points} points`,
+  scorePreviewDescription: 'Bats la horde du jour avec une équipe qui coûte encore moins de points. À toi de jouer !',
+  scoreWelcome: (points: number) => `Un ami a gagné le défi du jour avec ${points} points. À toi de faire mieux !`,
   challengePreviewDescription: (size: number, points: number) =>
     `Bats son équipe de ${size} Pokémon (${points} points) avec tes ${budget} points.`,
 }
@@ -511,6 +514,9 @@ const english: Messages = {
     server: 'Server error.',
   },
   challengePreviewTitle: (name) => `${name} challenges you on PokéBrawl`,
+  scorePreviewTitle: (points, day) => `${dayIn('en')(day)} challenge: won with ${points} points`,
+  scorePreviewDescription: 'Beat the daily horde with a team that costs even fewer points. Your turn!',
+  scoreWelcome: (points) => `A friend won today’s challenge with ${points} points. Can you do it with fewer?`,
   challengePreviewDescription: (size, points) =>
     `Beat their team of ${size} Pokémon (${points} points) with your ${englishBudget} points.`,
 }

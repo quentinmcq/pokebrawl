@@ -17,6 +17,7 @@ const LABELS: Record<(typeof TRACKED_EVENTS)[number], string> = {
   'visit-returning': '  revenus un autre jour',
   'arrival-pokedate': '  depuis PokéDate',
   'arrival-friend': '  par un lien d’ami',
+  'arrival-score': '  par un score partagé',
   'arrival-matchup-page': '  depuis une page « qui gagne ? »',
   'arrival-search': '  depuis un moteur de recherche',
   'arrival-other-site': '  depuis un autre site',

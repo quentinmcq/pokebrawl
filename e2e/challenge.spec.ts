@@ -75,7 +75,7 @@ test.describe('Défi du jour', () => {
     const { text, url } = (await shared.jsonValue()) as ShareData
     expect(text).toMatch(/^PokéBrawl · Défi du \d+(er)? \p{L}+ ⚔️\nGagné avec \d+ points · \d+(er|e) sur \d+\n[🟩⬛]+/u)
     expect(text).not.toMatch(/ids:/)
-    expect(url).toMatch(/^http:\/\/[^/]+\/$/)
+    expect(url).toMatch(/^http:\/\/[^/]+\/\?score=\d+&jour=\d{4}-\d{2}-\d{2}$/)
 
     await end.getByRole('button', { name: 'Changer de pseudo' }).click()
     await end.getByLabel('Ton pseudo').fill('Testeur')
