@@ -22,7 +22,7 @@ Bun, TypeScript, Vite, PixiJS, Vitest, oxlint, oxfmt, Lefthook.
 - `bun run deploy` : vérifications, sprites, build, mise en ligne sur Cloudflare (Worker `pokebrawl`, même compte
   que PokéDate, plan gratuit), puis migrations de la base D1 `pokebrawl`. Cache long sur `/assets/*`, jamais sur
   `sw.js`, et en-têtes de sécurité sur tout le site (`public/_headers`) : CSP sans script en ligne ni `eval` (PixiJS
-  est chargé dans sa version sans `eval`, `pixi.js/unsafe-eval` dans `main.ts`), `nosniff`, pas d'affichage en cadre.
+  est chargé dans sa version sans `eval`, `pixi.js/unsafe-eval` dans `main.ts`), `nosniff`, HSTS, pas d'affichage en cadre.
   Toute adresse inconnue répond 404 avec `dist/404.html` (`not_found_handling`), pas avec l'application.
 - `bun run verify-daily [--day 2026-10-25|today|yesterday] [--apply] [--local]` : rejoue tous les scores d'un jour du
   classement contre la horde enregistrée avec chacun et liste ceux qui ne gagnent pas vraiment ; `--apply` les
