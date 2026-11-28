@@ -6,8 +6,10 @@ import { MATCHUPS_PATHS } from './locale'
  * refuses any other name, so that the counters stay a short, readable list.
  */
 export const TRACKED_EVENTS = [
-  // Once per browser session, with where the visitor came from.
+  // Once per browser session, with where the visitor came from and whether the browser has been here on an earlier day.
   'visit',
+  'visit-new',
+  'visit-returning',
   'arrival-pokedate',
   'arrival-friend',
   'arrival-matchup-page',
@@ -37,6 +39,23 @@ export type TrackedEvent = (typeof TRACKED_EVENTS)[number]
 
 export const isTrackedEvent = (value: unknown): value is TrackedEvent =>
   typeof value === 'string' && (TRACKED_EVENTS as readonly string[]).includes(value)
+
+/**
+ * A visit is a return when the browser first came on an earlier day (Paris time). Browsers that played before this
+ * was measured have no first day yet: what they kept from earlier games tells they are not new.
+ */
+export function visitKindOf({
+  firstDay,
+  today,
+  playedBefore,
+}: {
+  firstDay: string | null
+  today: string
+  playedBefore: boolean
+}): 'visit-new' | 'visit-returning' {
+  if (firstDay) return firstDay < today ? 'visit-returning' : 'visit-new'
+  return playedBefore ? 'visit-returning' : 'visit-new'
+}
 
 const SEARCH_ENGINES = /(^|\.)(google|bing|duckduckgo|qwant|ecosia|yahoo|startpage|brave)\./
 

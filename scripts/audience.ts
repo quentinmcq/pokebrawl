@@ -13,6 +13,8 @@ if (!Number.isInteger(days) || days < 1) throw new Error('Usage : bun run audien
 
 const LABELS: Record<(typeof TRACKED_EVENTS)[number], string> = {
   visit: 'Visites',
+  'visit-new': '  premier jour sur le site',
+  'visit-returning': '  revenus un autre jour',
   'arrival-pokedate': '  depuis PokéDate',
   'arrival-friend': '  par un lien d’ami',
   'arrival-matchup-page': '  depuis une page « qui gagne ? »',

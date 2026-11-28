@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrivalOf, isTrackedEvent } from '../src/tracking'
+import { arrivalOf, isTrackedEvent, visitKindOf } from '../src/tracking'
 
 const arrival = (overrides: Partial<Parameters<typeof arrivalOf>[0]>) =>
   arrivalOf({ search: '', hash: '', referrer: '', host: 'pokebrawl.example', ...overrides })
@@ -15,6 +15,14 @@ describe('arrivals', () => {
     expect(arrival({ referrer: 'https://www.google.fr/' })).toBe('arrival-search')
     expect(arrival({ referrer: 'https://www.reddit.com/r/pokemon' })).toBe('arrival-other-site')
     expect(arrival({})).toBe('arrival-direct')
+  })
+
+  it('tells a first day from a return on a later day', () => {
+    const today = '2026-11-28'
+    expect(visitKindOf({ firstDay: null, today, playedBefore: false })).toBe('visit-new')
+    expect(visitKindOf({ firstDay: today, today, playedBefore: true })).toBe('visit-new')
+    expect(visitKindOf({ firstDay: '2026-11-20', today, playedBefore: true })).toBe('visit-returning')
+    expect(visitKindOf({ firstDay: null, today, playedBefore: true })).toBe('visit-returning')
   })
 
   it('accepts only the listed events', () => {

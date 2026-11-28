@@ -9,6 +9,7 @@ export const STORAGE_KEYS = {
   achievements: 'pokebrawl.achievements',
   achievementStats: 'pokebrawl.achievement-stats',
   installDismissed: 'pokebrawl.install-dismissed',
+  firstVisitDay: 'pokebrawl.first-visit-day',
 }
 
 // Per-browser conveniences only (the last team, beaten hordes): storage can be missing or full, and the app still works.

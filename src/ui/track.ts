@@ -1,5 +1,7 @@
+import { dayOf, previousDay } from '../daily'
 import { SITE_URL } from '../site'
-import { arrivalOf, type TrackedEvent } from '../tracking'
+import { arrivalOf, visitKindOf, type TrackedEvent } from '../tracking'
+import { readStored, STORAGE_KEYS, writeStored } from './storage'
 
 const VISIT_SESSION_KEY = 'pokebrawl.visit-counted'
 // Crawlers and audit tools run the page's scripts too: they must not be counted.
@@ -26,5 +28,16 @@ export function trackVisit() {
     // Without session storage, each load counts as a visit.
   }
   track('visit')
+  track(newOrReturning())
   track(arrivalOf({ search: location.search, hash: location.hash, referrer: document.referrer, host: location.host }))
+}
+
+function newOrReturning() {
+  const today = dayOf(new Date())
+  const firstDay = readStored<string | null>(STORAGE_KEYS.firstVisitDay, null)
+  const playedBefore = Object.values(STORAGE_KEYS).some((key) => readStored<unknown>(key, null) !== null)
+  const kind = visitKindOf({ firstDay, today, playedBefore })
+  // A player from before this measure gets an earlier first day, so that a second visit today is still a return.
+  if (!firstDay) writeStored(STORAGE_KEYS.firstVisitDay, kind === 'visit-returning' ? previousDay(today) : today)
+  return kind
 }
