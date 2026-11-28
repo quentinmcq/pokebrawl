@@ -1,11 +1,18 @@
 // Serves the app from a cache so that it opens offline once installed, and refreshes that cache in the background.
 // A new name empties the older caches on activation: v1 could keep a « qui gagne ? » page as the app's home, v2 a
-// friend's challenge.
-const CACHE_NAME = 'pokebrawl-v3'
-const APP_SHELL = ['/', '/en/', '/manifest.webmanifest', '/manifest-en.webmanifest', '/sprites.json', '/sprites.webp']
+// friend's challenge, v3 the sprite sheet under its former address.
+const CACHE_NAME = 'pokebrawl-v4'
+const APP_SHELL = ['/', '/en/', '/manifest.webmanifest', '/manifest-en.webmanifest', '/sprites.json']
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)))
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await cache.addAll(APP_SHELL)
+      // The sheet's name follows its content: sprites.json tells which one to keep.
+      const sheet = await (await cache.match('/sprites.json')).json()
+      await cache.add(`/${sheet.meta.image}`)
+    }),
+  )
   self.skipWaiting()
 })
 

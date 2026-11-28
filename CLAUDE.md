@@ -34,7 +34,9 @@ Bun, TypeScript, Vite, PixiJS, Vitest, oxlint, oxfmt, Lefthook.
   illimitées.
 - `bun run audience [--days 7]` : compteurs du site en ligne, jour par jour (visites et provenance, combats par
   mode, victoires, partages, défis envoyés, scores publiés, installations, vidéos, pages « qui gagne ? » lues).
-- `bun run sprites` : télécharge les 1025 sprites et les rassemble dans `public/sprites.webp` + `.json`, puis les
+- `bun run sprites` : télécharge les 1025 sprites et les rassemble dans `public/assets/sprites.<empreinte>.webp`
+  (gardée en cache pour de bon, son nom change avec son contenu) + `public/sprites.json` (vérifié à chaque visite, il
+  nomme la planche), puis les
   cris dans `public/cries/` (non versionnés, à lancer une fois avant `bun dev` ; les téléchargements restent en
   cache dans `.cache/`)
 - `bun run icons` : régénère les icônes de l'application (`public/icons/`) et l'image d'aperçu des liens

@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import sharp, { type OverlayOptions } from 'sharp'
 import { pokedex } from '../src/pokedex'
@@ -81,14 +82,22 @@ const sheet = await sharp({
   .composite(placements)
   .webp({ lossless: true })
   .toBuffer()
-mkdirSync(PUBLIC_DIR, { recursive: true })
+// The sheet goes under /assets/ with a hash of its content in its name: browsers keep it for good (see
+// public/_headers) and fetch it again only when it changes. sprites.json, checked on every load, says which one to use.
+const assetsDir = join(PUBLIC_DIR, 'assets')
+const image = `assets/sprites.${createHash('sha256').update(sheet).digest('hex').slice(0, 12)}.webp`
+mkdirSync(assetsDir, { recursive: true })
+for (const name of readdirSync(assetsDir))
+  if (/^sprites\.[0-9a-f]+\.webp$/.test(name) && `assets/${name}` !== image) rmSync(join(assetsDir, name))
+writeFileSync(join(PUBLIC_DIR, image), sheet)
+// Kept for browsers that still hold the previous sprites.json, cached a day at most: can go after 2026-12-07.
 writeFileSync(join(PUBLIC_DIR, 'sprites.webp'), sheet)
 writeFileSync(
   join(PUBLIC_DIR, 'sprites.json'),
-  JSON.stringify({ frames, meta: { image: 'sprites.webp', size: { w: SHEET_WIDTH, h: sheetHeight }, scale: 1 } }),
+  JSON.stringify({ frames, meta: { image, size: { w: SHEET_WIDTH, h: sheetHeight }, scale: 1 } }),
 )
 
 console.info(
-  `OK : ${ids.length} sprites dans public/sprites.webp (${SHEET_WIDTH} × ${sheetHeight}, ${Math.round(sheet.length / 1024)} Ko)`,
+  `OK : ${ids.length} sprites dans public/${image} (${SHEET_WIDTH} × ${sheetHeight}, ${Math.round(sheet.length / 1024)} Ko)`,
 )
 if (builtFromArtwork.length > 0) console.info(`Fabriqués à partir de l'artwork : ${builtFromArtwork.join(', ')}`)

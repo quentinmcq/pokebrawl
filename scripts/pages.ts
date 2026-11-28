@@ -21,7 +21,7 @@ const DIST = join(import.meta.dirname, '..', 'dist')
 const PUBLIC = join(import.meta.dirname, '..', 'public')
 const SHEET = JSON.parse(readFileSync(join(PUBLIC, 'sprites.json'), 'utf8')) as {
   frames: Record<string, { frame: { x: number; y: number; w: number; h: number } }>
-  meta: { size: { w: number; h: number } }
+  meta: { image: string; size: { w: number; h: number } }
 }
 const results = new Map((matchupResults as MatchupResult[]).map((result) => [result.slug, result]))
 const RUNS = (matchupResults as MatchupResult[])[0]?.runs ?? 0
@@ -449,7 +449,7 @@ for (const locale of LOCALES) {
 writeFileSync(join(DIST, 'combats', 'style.css'), STYLE)
 writeFileSync(join(DIST, 'combats', 'count.js'), COUNT_PAGE_VIEW)
 mkdirSync(join(DIST, 'combats', 'sprites'), { recursive: true })
-const sheet = readFileSync(join(PUBLIC, 'sprites.webp'))
+const sheet = readFileSync(join(PUBLIC, SHEET.meta.image))
 await Promise.all(
   [...shownSprites].map((id) => {
     const { x, y, w, h } = SHEET.frames[String(id)]!.frame
