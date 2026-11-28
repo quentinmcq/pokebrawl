@@ -1,5 +1,8 @@
 import { isTerrain, terrainForSeed, type Terrain } from './terrain'
+import { pokedex } from '../pokedex'
+import type { TeamSetup } from '../simulation/battle'
 import { SEED_LIMIT } from '../simulation/random'
+import { selectTeam, trimToSameSize } from '../simulation/teams'
 
 export interface BattleParams {
   teams: [string, string]
@@ -9,6 +12,12 @@ export interface BattleParams {
   sameSize: boolean
   /** Who sent the second team, in a challenge between friends: it shows as « Équipe de Sacha ». */
   opponentName: string | null
+}
+
+/** The two teams of a battle as it will be fought, the same for a given seed wherever it is built. */
+export function buildTeams({ teams: [first, second], seed, sameSize }: BattleParams) {
+  const teams: [TeamSetup, TeamSetup] = [selectTeam(pokedex, first), selectTeam(pokedex, second)]
+  return sameSize ? trimToSameSize(teams, seed) : teams
 }
 
 export const DEFAULT_TEAMS: [string, string] = ['gen1', 'gen3']

@@ -323,6 +323,7 @@ const french = {
   // Ranking
   rankingUnreachable: 'Classement injoignable : ton score est gardé sur cet appareil.',
   rankingUnavailable: 'Classement indisponible pour le moment.',
+  arenaUnavailable: 'Le combat n’a pas pu se charger. Vérifie ta connexion et réessaie.',
   rankingUnavailableShort: 'Indisponible',
   // Short enough for one line beside « Classement » on a phone; the points are already in the record just above.
   rankingSummary: (total: number, you: { rank: number; points: number } | null) =>
@@ -467,6 +468,7 @@ const english: Messages = {
   terrains: { grass: 'Meadow', sand: 'Desert', snow: 'Tundra', cave: 'Cave' },
   rankingUnreachable: 'The ranking cannot be reached: your score is kept on this device.',
   rankingUnavailable: 'The ranking is unavailable for now.',
+  arenaUnavailable: 'The battle couldn’t load. Check your connection and try again.',
   rankingUnavailableShort: 'Unavailable',
   rankingSummary: (total, you) =>
     total === 0 ? 'Be the first!' : you ? `${englishOrdinal(you.rank)} of ${total}` : englishPlural(total, 'player'),

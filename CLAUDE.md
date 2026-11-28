@@ -149,7 +149,8 @@ Bun, TypeScript, Vite, PixiJS, Vitest, oxlint, oxfmt, Lefthook.
   de rejeu du combat au serveur, d'où `bun run verify-daily` ; envois limités à 10 par minute et par IP.
 - `src/tracking.ts`, `src/ui/track.ts` : mesure d'audience. Compteurs anonymes par jour (table D1 `event_counts`,
   `POST /api/events`, liste fermée d'événements, 60 par minute et par IP), comptés seulement sur le vrai site et
-  hors robots ; une visite et sa provenance une fois par session. Les pages « qui gagne ? » comptent leurs lectures
+  hors robots ; une visite et sa provenance une fois par session, et si le navigateur était déjà venu un autre jour
+  (premier jour gardé dans le navigateur). Les pages « qui gagne ? » comptent leurs lectures
   avec un petit script.
 - `src/daily.ts` : défi du jour. À minuit heure de Paris, une horde de 1 000 points (`horde:gen8:1000:2026-10-24`,
   différente de la horde d'entraînement) et une graine sont tirées de la date, les mêmes pour tous : le résultat ne
@@ -195,7 +196,10 @@ Bun, TypeScript, Vite, PixiJS, Vitest, oxlint, oxfmt, Lefthook.
   de la PWA (`install.ts`, proposée seulement après une première victoire, fermable pour de bon), enregistrement vidéo (`recorder.ts`, `videoPanel.ts`) : le bouton ● rejoue le combat
   depuis le début en 1080 × 1920 quel que soit l'écran, s'arrête 4,5 s après la fin, puis propose de télécharger la
   vidéo (MP4 si le navigateur sait l'encoder, sinon WebM) ou, sur téléphone, de la partager vers une autre app. Les tailles suivent le petit côté de la scène (unités `cqmin`), dans les deux formats.
-- `src/main.ts` : assemble le tout ; plein écran, écran maintenu allumé pendant un combat (Wake Lock). Un lien de
+- `src/main.ts` : assemble le tout ; plein écran, écran maintenu allumé pendant un combat (Wake Lock). PixiJS et
+  tout le rendu (`src/arena.ts`) se chargent à part, au premier combat ou dès que le navigateur est au repos : l'accueil,
+  en HTML, s'ouvre sans eux (81 Ko compressés au lieu de 193). Rien de ce qu'importe l'accueil ne doit importer `pixi.js`
+  (couleurs des types dans `render/typeVisuals.ts`, `buildTeams` dans `render/params.ts`). Un lien de
   combat dont une équipe n'existe pas ouvre l'accueil.
 - `scripts/d1.ts`, `scripts/download.ts` : requête D1 par Wrangler et téléchargement avec reprises, partagés par les
   scripts.

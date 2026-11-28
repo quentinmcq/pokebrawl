@@ -1,14 +1,13 @@
 import { Container, type Spritesheet } from 'pixi.js'
-import { pokedex } from '../pokedex'
-import { createBattle, type TeamSetup } from '../simulation/battle'
+import { createBattle } from '../simulation/battle'
 import { checkNickname } from '../nickname'
-import { selectTeam, teamTitle, trimToSameSize } from '../simulation/teams'
+import { teamTitle } from '../simulation/teams'
 import { createArenaView } from './arenaView'
 import { createEffectsView } from './effects'
 import { createEndScreen } from './endScreen'
 import { createHud } from './hud'
 import type { Layout } from './layout'
-import type { BattleParams } from './params'
+import { buildTeams, type BattleParams } from './params'
 import { advancePlayback, createPlayback, takePendingEvents, type ShownEvent } from './playback'
 import { LOCALE, TEXT } from '../ui/i18n'
 
@@ -16,11 +15,6 @@ import { LOCALE, TEXT } from '../ui/i18n'
 const START_DELAY_SECONDS = 1.5
 
 export type Scene = ReturnType<typeof createScene>
-
-export function buildTeams({ teams: [first, second], seed, sameSize }: BattleParams) {
-  const teams: [TeamSetup, TeamSetup] = [selectTeam(pokedex, first), selectTeam(pokedex, second)]
-  return sameSize ? trimToSameSize(teams, seed) : teams
-}
 
 /**
  * Everything drawn for one battle, from the line-up to the winner, so that the next one starts on a clean stage.

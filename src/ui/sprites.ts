@@ -1,12 +1,15 @@
-import type { Spritesheet } from 'pixi.js'
+/** What `public/sprites.json` describes: where each Pokémon sits in the sheet, and the sheet itself. */
+export interface SpriteSheetData {
+  frames: Record<string, { frame: { x: number; y: number; w: number; h: number } }>
+  meta: { image: string; size: { w: number; h: number } }
+}
 
 /**
- * A Pokémon sprite as an HTML element, cut out of the sheet the arena already loaded. Its size comes from the CSS
+ * A Pokémon sprite as an HTML element, cut out of the sprite sheet the arena draws from too. Its size comes from the CSS
  * `--size` of its context, so that one element works in a card, a team chip or a strip.
  */
-export function createSpriteFactory(spritesheet: Spritesheet) {
-  const { frames, meta } = spritesheet.data
-  const sheetSize = meta.size!
+export function createSpriteFactory({ frames, meta }: SpriteSheetData) {
+  const sheetSize = meta.size
   const imageUrl = `${import.meta.env.BASE_URL}${meta.image}`
 
   return (speciesId: number) => {

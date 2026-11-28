@@ -1,10 +1,15 @@
 import './ui/style.css'
-// PixiJS otherwise compiles some of its code with `new Function`, which the Content-Security-Policy forbids.
-import 'pixi.js/unsafe-eval'
-import { Application, Assets, type Spritesheet } from 'pixi.js'
-import { COLORS, createLayout, orientationOf, type Layout } from './render/layout'
-import { battleSearch, describesBattle, randomSeed, readBattleParams, type BattleParams } from './render/params'
-import { buildTeams, createScene, type Scene } from './render/scene'
+import type { Arena } from './arena'
+import { createLayout, orientationOf, type Layout } from './render/layout'
+import {
+  battleSearch,
+  buildTeams,
+  describesBattle,
+  randomSeed,
+  readBattleParams,
+  type BattleParams,
+} from './render/params'
+import type { Scene } from './render/scene'
 import { isAlive, summarizeBattle } from './simulation/battle'
 import { terrainForSeed } from './render/terrain'
 import { readCollectionHash } from './collection'
@@ -19,7 +24,8 @@ import { createMenu } from './ui/menu'
 import { TEXT, translatePage } from './ui/i18n'
 import { createSound } from './ui/sound'
 import { track, trackVisit } from './ui/track'
-import { createSpriteFactory } from './ui/sprites'
+import { createSpriteFactory, type SpriteSheetData } from './ui/sprites'
+import { showToast } from './ui/toast'
 import { readStored, STORAGE_KEYS, writeStored } from './ui/storage'
 import { canRecord, recordCanvas, videoBaseName, type Video } from './ui/recorder'
 import { createVideoPanel } from './ui/videoPanel'
@@ -74,27 +80,44 @@ function isSoftwareRendering() {
 const softwareRendering = isSoftwareRendering()
 
 async function start() {
-  const spritesheet = await Assets.load<Spritesheet>(`${import.meta.env.BASE_URL}sprites.json`).catch(() => {
-    throw new Error('Sprites introuvables : lance « bun run sprites » puis recharge la page.')
-  })
+  const spriteSheet = await fetch(`${import.meta.env.BASE_URL}sprites.json`)
+    .then((response) => (response.ok ? (response.json() as Promise<SpriteSheetData>) : Promise.reject()))
+    .catch(() => {
+      throw new Error('Sprites introuvables : lance « bun run sprites » puis recharge la page.')
+    })
   let layout: Layout = windowLayout()
   stage.dataset.orientation = layout.orientation
-  const app = new Application()
-  await app.init({
-    width: layout.width,
-    height: layout.height,
-    background: COLORS.background,
-    antialias: !softwareRendering,
-    resolution: softwareRendering ? 0.5 : 1,
-  })
-  stage.querySelector('.loading')?.remove()
-  stage.prepend(app.canvas)
+  const removeLoading = () => stage.querySelector('.loading')?.remove()
+  // A shared battle link waits for the renderer; any other address opens the home screen at once.
+  if (!describesBattle(location.search)) removeLoading()
+
+  // The renderer is only needed once a battle or the spectator menu shows: the home screen opens without it.
+  let arena: Arena | null = null
+  let arenaLoading: Promise<Arena> | null = null
+  function loadArena() {
+    arenaLoading ??= import('./arena')
+      .then(({ createArena }) => createArena(layout, softwareRendering))
+      .then((created) => {
+        created.resize(layout)
+        removeLoading()
+        stage.prepend(created.canvas)
+        created.onTick(advance)
+        arena = created
+        return created
+      })
+      .catch((error: unknown) => {
+        // A later battle tries again, once the connection is back.
+        arenaLoading = null
+        throw error
+      })
+    return arenaLoading
+  }
 
   function applyLayout(next: Layout) {
     if (next.orientation === layout.orientation) return
     layout = next
     stage.dataset.orientation = layout.orientation
-    app.renderer.resize(layout.width, layout.height)
+    arena?.resize(layout)
     scene?.relayout(layout)
   }
   // A wide window gets the arena turned sideways rather than a narrow strip in the middle of the screen; a video
@@ -136,13 +159,12 @@ async function start() {
     if (document.visibilityState === 'visible') void holdScreen(scene !== null && !paused && !scene.isOver())
   })
 
-  function showScene(next: BattleParams) {
+  function showScene(shownOn: Arena, next: BattleParams) {
     scene?.destroy()
-    const shown = createScene(next, spritesheet, layout, (events) =>
+    const shown = shownOn.showScene(next, layout, (events) =>
       sound.play(events, speed, (fighter) => shown.battle.fighters[fighter]!.species.id),
     )
     scene = shown
-    app.stage.addChild(scene.view)
     document.title = TEXT.battleTitle(...scene.teamTitles)
   }
 
@@ -159,9 +181,24 @@ async function start() {
     scene?.setEndScreenBesideActions(shown)
   }
 
+  // The first battle may wait for the renderer to load; the home screen stays until then.
   function startBattle(next: BattleParams) {
+    void loadArena().then(
+      (loaded) => playBattle(loaded, next),
+      () => {
+        showToast(TEXT.arenaUnavailable)
+        // A battle link opened offline falls back to the home screen rather than a page stuck loading.
+        if (!scene) {
+          removeLoading()
+          openComposer()
+        }
+      },
+    )
+  }
+
+  function playBattle(loaded: Arena, next: BattleParams) {
     params = next
-    app.ticker.start()
+    loaded.start()
     track(
       next.opponentName
         ? 'battle-friend'
@@ -172,7 +209,7 @@ async function start() {
             : 'battle-watch',
     )
     history.replaceState(null, '', battleSearch(next))
-    showScene(next)
+    showScene(loaded, next)
     void sound.loadCries(scene!.battle.fighters.map(({ species }) => species.id))
     speed = speeds[speedMode()]
     controls.setSpeed(speed)
@@ -209,7 +246,7 @@ async function start() {
     menu.close()
     composer.open(params)
     // The home screen covers the whole arena: drawing it 60 times a second underneath only slowed scrolling on phones.
-    app.ticker.stop()
+    arena?.stop()
     // A streak can lapse overnight: the progress shown follows today's state.
     achievements.render()
   }
@@ -217,7 +254,6 @@ async function start() {
   function openSpectatorMenu() {
     leaveBattle()
     composer.close()
-    app.ticker.start()
     menu.open(isChallenge(params) ? null : params)
   }
 
@@ -240,7 +276,7 @@ async function start() {
     }
   }
 
-  const spriteOf = createSpriteFactory(spritesheet)
+  const spriteOf = createSpriteFactory(spriteSheet)
   const achievements = createAchievements(element('composer').querySelector('[data-role="achievements"]')!, spriteOf)
   const install = setUpInstall(element('install-offer'), () =>
     Object.hasOwn(readStored<Record<string, string>>(STORAGE_KEYS.achievements, {}), 'first-win'),
@@ -259,8 +295,16 @@ async function start() {
 
   const menu = createMenu(element<HTMLFormElement>('menu'), {
     onPreview: (preview) => {
-      showScene(preview)
-      paused = true
+      void loadArena().then(
+        (loaded) => {
+          // The menu may have been left while the renderer loaded.
+          if (element('menu').hidden) return
+          loaded.start()
+          showScene(loaded, preview)
+          paused = true
+        },
+        () => showToast(TEXT.arenaUnavailable),
+      )
     },
     onStart: startBattle,
   })
@@ -277,7 +321,7 @@ async function start() {
     applyLayout(createLayout('portrait'))
     startBattle(params)
     controls.hide()
-    recording = { ...recordCanvas(app.canvas, videoBaseName(params.teams, params.seed)), heldSeconds: 0 }
+    recording = { ...recordCanvas(arena!.canvas, videoBaseName(params.teams, params.seed)), heldSeconds: 0 }
     videoPanel.showRecording()
   }
 
@@ -338,10 +382,10 @@ async function start() {
     event.preventDefault()
   })
 
-  app.ticker.add((ticker) => {
+  function advance(milliseconds: number) {
     if (!scene || paused) return
     const wasOver = scene.isOver()
-    const seconds = (ticker.deltaMS / 1000) * speed
+    const seconds = (milliseconds / 1000) * speed
     scene.advance(seconds)
     if (!wasOver && scene.isOver()) {
       setPaused(false)
@@ -349,7 +393,7 @@ async function start() {
     }
     if (recording && scene.isOver() && (recording.heldSeconds += seconds) >= END_SCREEN_HOLD_SECONDS)
       void stopRecording()
-  })
+  }
 
   // Read before the address is tidied up, since it tells where the visitor came from.
   trackVisit()
@@ -383,6 +427,9 @@ async function start() {
     else openComposer()
   }
   openFromAddress()
+  // Fetched once the home screen is up, so that the first battle usually starts at once.
+  const whenIdle = window.requestIdleCallback ?? ((callback: () => void) => setTimeout(callback, 2000))
+  whenIdle(() => void loadArena().catch(() => {}))
 }
 
 translatePage()

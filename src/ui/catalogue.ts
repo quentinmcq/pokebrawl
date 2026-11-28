@@ -1,4 +1,4 @@
-import { typeColor } from '../render/effects'
+import { typeColor } from '../render/typeVisuals'
 import { MAX_COPIES } from '../simulation/cost'
 import { TYPE_NAMES } from '../simulation/teams'
 import type { Species, TypeKey } from '../simulation/types'
