@@ -33,7 +33,8 @@ Bun, TypeScript, Vite, PixiJS, Vitest, oxlint, oxfmt, Lefthook.
   entière ; deux contrôles ne tournent jamais en même temps. Le dépôt est public : les minutes d'Actions sont
   illimitées.
 - `bun run audience [--days 7]` : compteurs du site en ligne, jour par jour (visites et provenance, combats par
-  mode, victoires, partages, défis envoyés, scores publiés, installations, vidéos, pages « qui gagne ? » lues).
+  mode, victoires, partages, défis envoyés, scores publiés, installations, vidéos, rappels, pages « qui gagne ? » lues,
+  joueurs du classement déjà classés un autre jour).
 - `bun run sprites` : télécharge les 1025 sprites et les rassemble dans `public/assets/sprites.<empreinte>.webp`
   (gardée en cache pour de bon, son nom change avec son contenu) + `public/sprites.json` (vérifié à chaque visite, il
   nomme la planche), puis les
@@ -154,6 +155,15 @@ Bun, TypeScript, Vite, PixiJS, Vitest, oxlint, oxfmt, Lefthook.
   hors robots ; une visite et sa provenance une fois par session, et si le navigateur était déjà venu un autre jour
   (premier jour gardé dans le navigateur). Les pages « qui gagne ? » comptent leurs lectures
   avec un petit script.
+- `src/reminder.ts`, `src/ui/reminder.ts`, `worker/push.ts` : rappel du défi du jour, proposé après chaque défi du
+  jour (« 🔔 Me rappeler le défi demain », presque aucun joueur ne revenait). Notification Web Push, le lendemain à
+  l'heure où le joueur l'a demandé, seulement s'il n'a pas encore gagné ce jour-là (table D1 `reminders`, cron du Worker
+  toutes les 10 minutes, 40 envois au plus par passage pour le plan gratuit). Push vide signé VAPID (clé publique dans
+  `src/reminder.ts`, clé privée en secret `VAPID_PRIVATE_KEY` du Worker, au format JWK) : le service worker écrit le
+  texte, laissé par l'application dans le cache `pokebrawl-reminder`, dans la langue du joueur et avec sa série si
+  elle tient encore. Seuls les services de push des navigateurs sont appelés. Sur iPhone, seulement une fois l'appli
+  installée. Pour l'essayer en local : `.dev.vars` avec `VAPID_PRIVATE_KEY`, `wrangler dev --test-scheduled`, puis
+  `/__scheduled`.
 - `src/daily.ts` : défi du jour. À minuit heure de Paris, une horde de 1 000 points (`horde:gen8:1000:2026-10-24`,
   différente de la horde d'entraînement) et une graine sont tirées de la date, les mêmes pour tous : le résultat ne
   dépend que de l'équipe, c'est une énigme. Score : le moins de points pour gagner ; série de jours réussis.

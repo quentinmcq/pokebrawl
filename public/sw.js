@@ -3,6 +3,9 @@
 // friend's challenge, v3 the sprite sheet under its former address.
 const CACHE_NAME = 'pokebrawl-v4'
 const APP_SHELL = ['/', '/en/', '/manifest.webmanifest', '/manifest-en.webmanifest', '/sprites.json']
+// Where the app leaves the words of the daily reminder (src/reminder.ts): kept across versions.
+const REMINDER_CACHE = 'pokebrawl-reminder'
+const REMINDER_MESSAGE_PATH = '/reminder-message.json'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -20,7 +23,11 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((names) => Promise.all(names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)))),
+      .then((names) =>
+        Promise.all(
+          names.filter((name) => name !== CACHE_NAME && name !== REMINDER_CACHE).map((name) => caches.delete(name)),
+        ),
+      ),
   )
   self.clients.claim()
 })
@@ -53,5 +60,70 @@ self.addEventListener('fetch', (event) => {
         .catch(() => cached)
       return cached ?? fresh
     }),
+  )
+})
+
+const DEFAULT_REMINDER = {
+  title: 'Défi du jour · PokéBrawl',
+  body: 'Un nouvel adversaire t’attend, le même pour tous. Gagne avec le moins de points possible\u00a0!',
+  streakBody: null,
+  wonDay: null,
+  url: '/',
+}
+
+// The days as the app writes them: 2026-12-01, in French time, where a new challenge starts at midnight.
+const parisDay = (moment) =>
+  new Intl.DateTimeFormat('fr-CA', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(moment)
+
+async function reminderMessage() {
+  const cached = await caches.match(REMINDER_MESSAGE_PATH, { cacheName: REMINDER_CACHE }).catch(() => undefined)
+  return cached ? { ...DEFAULT_REMINDER, ...(await cached.json()) } : DEFAULT_REMINDER
+}
+
+// The Worker sends an empty push to the players who asked for the daily reminder and have not won today yet: the
+// words are the app's, in the player's language, and mention the streak while it is still alive.
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    reminderMessage().then((message) => {
+      const yesterday = parisDay(new Date(Date.now() - 24 * 3600 * 1000))
+      const streakAlive = message.streakBody && message.wonDay === yesterday
+      return self.registration.showNotification(message.title, {
+        body: streakAlive ? message.streakBody : message.body,
+        icon: '/icons/icon-192.png',
+        badge: '/icons/icon-192.png',
+        tag: 'daily-reminder',
+        data: { url: message.url },
+      })
+    }),
+  )
+})
+
+// Counted like the app's events, on the real site only: how many players the reminder brought back.
+const countReminderOpened = () =>
+  self.location.host === 'pokebrawl.fr'
+    ? fetch('/api/events', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'reminder-open' }),
+      }).catch(() => {})
+    : Promise.resolve()
+
+// An open window is only brought forward, never reloaded: it may be in the middle of a battle.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = new URL(event.notification.data?.url ?? DEFAULT_REMINDER.url, self.location.origin).href
+  event.waitUntil(
+    Promise.all([
+      countReminderOpened(),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+        const open = windows.find((client) => new URL(client.url).origin === self.location.origin)
+        return open ? open.focus() : self.clients.openWindow(url)
+      }),
+    ]),
   )
 })

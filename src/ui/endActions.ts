@@ -9,6 +9,7 @@ import type { ChallengeResult } from './composer'
 import type { Ranked } from '../messages'
 import { LOCALE, nameOf, TEXT } from './i18n'
 import { isNicknameGenerated, savedNickname, saveNickname, submitScore } from './ranking'
+import { canRemind, isReminded, turnReminderOff, turnReminderOn, writeReminderMessage } from './reminder'
 import { shareLink } from './share'
 import { readStored, STORAGE_KEYS } from './storage'
 import { showToast } from './toast'
@@ -46,6 +47,8 @@ export function createEndActions(
   const nicknameInput = query<HTMLInputElement>('input[name="nickname"]')
   const rankedAs = query('[data-role="ranked-as"]')
   const rankedName = query('[data-role="ranked-name"]')
+  const reminderLine = query('[data-role="reminder"]')
+  const reminderButton = query<HTMLButtonElement>('[data-action="reminder"]')
   let result: ChallengeResult | null = null
   let ranked: Ranked | null = null
   let shownUnlocked: Achievement[] = []
@@ -110,6 +113,30 @@ export function createEndActions(
     return mode === 'friend' ? achievements.recordFriendWin(win) : achievements.recordWin(win)
   }
 
+  // Offered after each daily challenge, won or lost: the next one is tomorrow, and nearly every player never came back.
+  async function showReminder(won: boolean) {
+    reminderLine.hidden = true
+    if (!canRemind() || Notification.permission === 'denied') return
+    const reminded = await isReminded()
+    if (reminded && won) void writeReminderMessage()
+    reminderButton.ariaPressed = String(reminded)
+    reminderButton.textContent = reminded ? TEXT.stopReminder : TEXT.remindMe
+    reminderLine.hidden = false
+  }
+
+  async function toggleReminder() {
+    reminderButton.disabled = true
+    if (reminderButton.ariaPressed === 'true') {
+      await turnReminderOff()
+      showToast(TEXT.reminderOff)
+    } else {
+      const outcome = await turnReminderOn()
+      showToast(outcome === 'on' ? TEXT.reminderOn : outcome === 'blocked' ? TEXT.reminderBlocked : TEXT.reminderFailed)
+    }
+    reminderButton.disabled = false
+    await showReminder(false)
+  }
+
   async function shareResult() {
     if (!result?.share) return
     const friend = result.mode === 'friend'
@@ -124,6 +151,7 @@ export function createEndActions(
   })
   query('[data-action="rename"]').addEventListener('click', openRename)
   shareButton.addEventListener('click', () => void shareResult())
+  reminderButton.addEventListener('click', () => void toggleReminder())
   editButton.addEventListener('click', onEdit)
   query('[data-action="rematch"]').addEventListener('click', onRematch)
 
@@ -141,6 +169,8 @@ export function createEndActions(
     publishSubmit.textContent = TEXT.page.publish
     rankedAs.hidden = true
     if (publishable) publishUnderSavedOrNewNickname()
+    reminderLine.hidden = true
+    if (mode === 'daily') void showReminder(won)
     const report = battleReport({ teams: buildTeams(params), seed: params.seed }, LOCALE)
     reportList.replaceChildren(
       ...report.map((line) => Object.assign(document.createElement('li'), { textContent: line })),

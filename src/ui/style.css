@@ -920,7 +920,8 @@ input {
 }
 
 .stage[data-orientation='portrait'] .report,
-.stage[data-orientation='portrait'] .ranked-as {
+.stage[data-orientation='portrait'] .ranked-as,
+.stage[data-orientation='portrait'] .reminder {
   font-size: calc(2.9 * var(--u));
 }
 
@@ -1219,9 +1220,23 @@ details[open] > .fold-head .fold-chevron {
   text-align: center;
 }
 
-.end-actions .ranked-as .link {
+.end-actions .ranked-as .link,
+.end-actions .reminder .link {
   padding: 0;
   font-size: inherit;
+}
+
+.reminder {
+  margin: 0;
+  font-size: calc(3.2 * var(--u));
+  text-align: center;
+}
+
+/* Turning it on is the offer, in the accent colour; turning it off stays a plain, discreet link. */
+.end-actions .reminder .link[aria-pressed='false'] {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .publish-error {

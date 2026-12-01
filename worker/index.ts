@@ -13,9 +13,11 @@ import { HOME_PATHS, LOCALES, localeOfPath, type Locale } from '../src/locale'
 import { MESSAGES, TRANSLATED_ATTRIBUTES, type PageKey, type ServerError } from '../src/messages'
 import { checkNickname } from '../src/nickname'
 import { pokedex } from '../src/pokedex'
+import { readReminderSubscription } from '../src/reminder'
 import { selectorOfFighters, selectTeam } from '../src/simulation/teams'
 import { canonicalRedirect } from '../src/site'
 import { isTrackedEvent } from '../src/tracking'
+import { importVapidKey, sendPush, vapidToken } from './push'
 
 // The few Cloudflare types this Worker uses, rather than the whole workers-types package.
 interface D1Result<Row> {
@@ -45,6 +47,11 @@ interface Env {
   DB: { prepare(query: string): D1PreparedStatement; batch(statements: D1PreparedStatement[]): Promise<unknown> }
   SUBMIT_RATE_LIMITER?: RateLimiter
   EVENT_RATE_LIMITER?: RateLimiter
+  /** The private VAPID key, as a JWK: without it, no reminder is sent. */
+  VAPID_PRIVATE_KEY?: string
+}
+interface ExecutionContext {
+  waitUntil(promise: Promise<unknown>): void
 }
 
 interface ScoreRow {
@@ -150,22 +157,105 @@ const isSameOrigin = (request: Request, url: URL) => {
   return !origin || new URL(origin).host === url.host
 }
 
+const addToCount = (env: Env, name: string, count: number) =>
+  env.DB.prepare(
+    'INSERT INTO event_counts (day, name, count) VALUES (?, ?, ?) ON CONFLICT (day, name) DO UPDATE SET count = count + ?',
+  )
+    .bind(dayOf(new Date()), name, count, count)
+    .run()
+
 /** Adds one to today's count of an event; a refused or rate-limited event is dropped without a word. */
 async function countEvent(request: Request, env: Env, url: URL) {
   const body = (await request.json().catch(() => null)) as { name?: unknown } | null
   if (!isSameOrigin(request, url) || !isTrackedEvent(body?.name)) return new Response(null, { status: 204 })
   const ip = request.headers.get('cf-connecting-ip') ?? 'unknown'
   if (!((await env.EVENT_RATE_LIMITER?.limit({ key: ip }))?.success ?? true)) return new Response(null, { status: 204 })
+  await addToCount(env, body.name, 1)
+  return new Response(null, { status: 204 })
+}
+
+/**
+ * Keeps a browser's push address for the daily reminder, at the hour it asked: the player came at that time, they
+ * may well come back at that time. Not today: it asked after playing today's challenge.
+ */
+async function saveReminder(request: Request, env: Env) {
+  const subscription = readReminderSubscription(await request.json().catch(() => null))
+  if (!subscription) return failure('invalidRequest', 400)
+  const now = new Date()
   await env.DB.prepare(
-    'INSERT INTO event_counts (day, name, count) VALUES (?, ?, 1) ON CONFLICT (day, name) DO UPDATE SET count = count + 1',
+    `INSERT INTO reminders (endpoint, player_hash, remind_hour, created_at, last_sent_day) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (endpoint) DO UPDATE SET player_hash = excluded.player_hash, remind_hour = excluded.remind_hour`,
   )
-    .bind(dayOf(new Date()), body.name)
+    .bind(subscription.endpoint, await hashOf(subscription.playerId), now.getUTCHours(), now.getTime(), dayOf(now))
     .run()
   return new Response(null, { status: 204 })
 }
 
+async function deleteReminder(request: Request, env: Env) {
+  const body = (await request.json().catch(() => null)) as { endpoint?: unknown } | null
+  if (typeof body?.endpoint !== 'string') return failure('invalidRequest', 400)
+  await env.DB.prepare('DELETE FROM reminders WHERE endpoint = ?').bind(body.endpoint).run()
+  return new Response(null, { status: 204 })
+}
+
+async function handleReminder(request: Request, env: Env, url: URL) {
+  if (request.method !== 'POST' && request.method !== 'DELETE') return failure('methodNotAllowed', 405)
+  if (!isSameOrigin(request, url)) return failure('refused', 403)
+  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown'
+  if (!((await env.SUBMIT_RATE_LIMITER?.limit({ key: ip }))?.success ?? true)) return failure('tooMany', 429)
+  return request.method === 'POST' ? saveReminder(request, env) : deleteReminder(request, env)
+}
+
+// A free Worker makes 50 requests at most per run: the cron runs every 10 minutes, each run reminds a few.
+const REMINDERS_PER_RUN = 40
+
+/** Reminds the players whose hour has come and who have not won today's challenge yet. */
+async function sendReminders(env: Env) {
+  if (!env.VAPID_PRIVATE_KEY) return
+  const now = new Date()
+  const today = dayOf(now)
+  const due = await env.DB.prepare(
+    `SELECT endpoint FROM reminders
+     WHERE remind_hour = ? AND last_sent_day < ?
+       AND player_hash NOT IN (SELECT player_hash FROM daily_scores WHERE day = ?)
+     LIMIT ?`,
+  )
+    .bind(now.getUTCHours(), today, today, REMINDERS_PER_RUN)
+    .all<{ endpoint: string }>()
+  const endpoints = due.results.map(({ endpoint }) => endpoint)
+  if (endpoints.length === 0) return
+  // Marked before sending: a run cut short never reminds anyone twice in a day.
+  await env.DB.prepare('UPDATE reminders SET last_sent_day = ? WHERE endpoint IN (SELECT value FROM json_each(?))')
+    .bind(today, JSON.stringify(endpoints))
+    .run()
+  const key = await importVapidKey(env.VAPID_PRIVATE_KEY)
+  const tokens = new Map<string, Promise<string>>()
+  const tokenFor = (endpoint: string) => {
+    const origin = new URL(endpoint).origin
+    if (!tokens.has(origin)) tokens.set(origin, vapidToken(key, endpoint, now.getTime()))
+    return tokens.get(origin)!
+  }
+  const results = await Promise.all(
+    endpoints.map(async (endpoint) => ({ endpoint, ...(await sendPush(endpoint, await tokenFor(endpoint))) })),
+  )
+  const gone = results.filter((result) => result.gone).map(({ endpoint }) => endpoint)
+  if (gone.length > 0)
+    await env.DB.prepare('DELETE FROM reminders WHERE endpoint IN (SELECT value FROM json_each(?))')
+      .bind(JSON.stringify(gone))
+      .run()
+  const delivered = results.filter((result) => result.delivered).length
+  if (delivered > 0) await addToCount(env, 'reminder-sent', delivered)
+  const failed = results.filter((result) => !result.delivered && !result.gone)
+  if (failed.length > 0)
+    console.warn(
+      'Reminders refused',
+      failed.map(({ endpoint, status }) => `${new URL(endpoint).host} ${status}`),
+    )
+}
+
 async function handleApi(request: Request, env: Env, url: URL) {
   if (url.pathname === '/api/events' && request.method === 'POST') return countEvent(request, env, url)
+  if (url.pathname === '/api/reminder') return handleReminder(request, env, url)
   const day = /^\/api\/daily\/([\d-]+)$/.exec(url.pathname)?.[1]
   if (!day || !isDay(day)) return failure('notFound', 404)
   if (request.method === 'GET') return json(await readRanking(env, day, request.headers.get('x-player-id')))
@@ -247,5 +337,8 @@ export default {
       console.error(error)
       return failure('server', 500)
     })
+  },
+  scheduled(_controller: unknown, env: Env, context: ExecutionContext) {
+    context.waitUntil(sendReminders(env))
   },
 }

@@ -34,6 +34,10 @@ export const TRACKED_EVENTS = [
   'publish',
   'install',
   'video',
+  // The daily reminder: turned on or off, and opened from the notification.
+  'reminder-on',
+  'reminder-off',
+  'reminder-open',
 ] as const
 
 export type TrackedEvent = (typeof TRACKED_EVENTS)[number]

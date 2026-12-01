@@ -36,7 +36,12 @@ const LABELS: Record<(typeof TRACKED_EVENTS)[number], string> = {
   publish: 'Scores publiés au classement',
   install: 'Installations de l’appli',
   video: 'Vidéos enregistrées',
+  'reminder-on': 'Rappels activés',
+  'reminder-off': 'Rappels désactivés',
+  'reminder-open': 'Rappels ouverts',
 }
+// Counted by the Worker itself, never sent by the app.
+const SERVER_LABELS = { 'reminder-sent': 'Rappels envoyés' }
 
 const shownDays = Array.from({ length: days }, (_, index) => {
   const date = new Date()
@@ -66,6 +71,10 @@ for (const name of TRACKED_EVENTS) {
   console.info(
     `${LABELS[name].padEnd(labelWidth)}${values.map(cell).join('')}${cell(values.reduce((a, b) => a + b, 0))}`,
   )
+}
+for (const [name, label] of Object.entries(SERVER_LABELS)) {
+  const values = shownDays.map((day) => countOf(name, day))
+  console.info(`${label.padEnd(labelWidth)}${values.map(cell).join('')}${cell(values.reduce((a, b) => a + b, 0))}`)
 }
 const ranked = shownDays.map((day) => players.find((row) => row.day === day)?.count ?? 0)
 console.info(
