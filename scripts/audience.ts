@@ -50,6 +50,12 @@ const counts = queryD1<{ day: string; name: string; count: number }>(
 const players = queryD1<{ day: string; count: number }>(
   `SELECT day, COUNT(*) AS count FROM daily_scores WHERE day >= '${shownDays[0]}' GROUP BY day`,
 )
+// Players already in the ranking on an earlier day: the measure of whether the game brings players back.
+const returningPlayers = queryD1<{ day: string; count: number }>(
+  `SELECT day, COUNT(*) AS count FROM daily_scores AS score WHERE day >= '${shownDays[0]}' AND EXISTS (
+     SELECT 1 FROM daily_scores AS earlier WHERE earlier.player_hash = score.player_hash AND earlier.day < score.day
+   ) GROUP BY day`,
+)
 const countOf = (name: string, day: string) => counts.find((row) => row.name === name && row.day === day)?.count ?? 0
 
 const labelWidth = Math.max(...Object.values(LABELS).map((label) => label.length)) + 2
@@ -64,4 +70,8 @@ for (const name of TRACKED_EVENTS) {
 const ranked = shownDays.map((day) => players.find((row) => row.day === day)?.count ?? 0)
 console.info(
   `${'Joueurs au classement'.padEnd(labelWidth)}${ranked.map(cell).join('')}${cell(ranked.reduce((a, b) => a + b, 0))}`,
+)
+const returned = shownDays.map((day) => returningPlayers.find((row) => row.day === day)?.count ?? 0)
+console.info(
+  `${'  déjà classés un autre jour'.padEnd(labelWidth)}${returned.map(cell).join('')}${cell(returned.reduce((a, b) => a + b, 0))}`,
 )
