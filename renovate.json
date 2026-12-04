@@ -9,7 +9,10 @@
   "semanticCommitType": "chore",
   "semanticCommitScope": "deps",
   "lockFileMaintenance": {
-    "enabled": true
+    "enabled": true,
+    "automerge": true,
+    "automergeType": "pr",
+    "automergeStrategy": "squash"
   },
   "packageRules": [
     {
@@ -46,8 +49,8 @@
       "matchDepTypes": ["packageManager"]
     },
     {
-      "description": "Dev tooling: automerge minor and patch updates once CI passes",
-      "matchDepTypes": ["devDependencies"],
+      "description": "Automerge minor and patch updates once CI passes: the functional tests guard production dependencies",
+      "matchDepTypes": ["dependencies", "devDependencies"],
       "matchUpdateTypes": ["minor", "patch"],
       "automerge": true,
       "automergeType": "pr",
@@ -60,6 +63,16 @@
       "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash"
+    },
+    {
+      "description": "Pixi draws the battle: its updates stay checked by hand",
+      "matchPackageNames": ["pixi.js", "@pixi/**"],
+      "automerge": false
+    },
+    {
+      "description": "Lock file maintenance refreshes every package at once: a release-age wait would keep it pending forever",
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "minimumReleaseAge": null
     },
     {
       "description": "Major updates: one PR per package, reviewed by hand",
